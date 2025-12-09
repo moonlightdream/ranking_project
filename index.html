@@ -16,6 +16,10 @@
     <!-- Styles -->
     <link rel="stylesheet" href="css/styles.css">
 
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+
     <!-- React via CDN -->
     <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
     <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
@@ -27,9 +31,26 @@
 
     <script type="text/babel">
         // ============================================
-        // Teacher Rating App - React Application
+        // Firebase Configuration
         // ============================================
+        const firebaseConfig = {
+            apiKey: "AIzaSyDXq0DAGH_Sdzey9uMJyMxVqfNt8WkPou0",
+            authDomain: "ranking-project-e0e39.firebaseapp.com",
+            databaseURL: "https://ranking-project-e0e39-default-rtdb.europe-west1.firebasedatabase.app",
+            projectId: "ranking-project-e0e39",
+            storageBucket: "ranking-project-e0e39.firebasestorage.app",
+            messagingSenderId: "1058792380800",
+            appId: "1:1058792380800:web:1685ddea8d622aa8c10965",
+            measurementId: "G-KXQN14EJE6"
+        };
 
+        // Initialize Firebase
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+
+        // ============================================
+        // React Application
+        // ============================================
         const { useState, useEffect, useCallback, useRef } = React;
 
         // Tier configuration
@@ -49,15 +70,33 @@
         };
 
         // ============================================
+        // User ID Management (Anonymous but persistent)
+        // ============================================
+        const getUserId = () => {
+            let oderId = localStorage.getItem('oderId');
+            if (!oderId) {
+                oderId = 'user_' + Math.random().toString(36).substr(2, 9) + '_' + Date.now();
+                localStorage.setItem('oderId', oderId);
+            }
+            return oderId;
+        };
+
+        const USER_ID = getUserId();
+
+        // ============================================
         // Utility Functions
         // ============================================
-
         const generateId = () => Math.random().toString(36).substr(2, 9);
 
-        const calculateOverallScore = (personalityTier, teachingTier) => {
-            const personalityScore = TIERS[personalityTier]?.score || 0;
-            const teachingScore = TIERS[teachingTier]?.score || 0;
-            return ((personalityScore + teachingScore) / 2).toFixed(1);
+        const calculateAverageScore = (ratings) => {
+            if (!ratings || Object.keys(ratings).length === 0) return 0;
+            const ratingsList = Object.values(ratings);
+            const totalScore = ratingsList.reduce((sum, r) => {
+                const pScore = TIERS[r.personalityTier]?.score || 0;
+                const tScore = TIERS[r.teachingTier]?.score || 0;
+                return sum + (pScore + tScore) / 2;
+            }, 0);
+            return (totalScore / ratingsList.length).toFixed(1);
         };
 
         const getHighestTier = (score) => {
@@ -68,12 +107,10 @@
             return 'D';
         };
 
-        // Generate initials from name
         const getInitials = (name) => {
             return name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2);
         };
 
-        // Generate a gradient color based on name
         const getAvatarGradient = (name, gender) => {
             const genderColors = {
                 male: ['#3498db', '#2980b9'],
@@ -84,36 +121,16 @@
         };
 
         // ============================================
-        // Local Storage Hook
-        // ============================================
-
-        const useLocalStorage = (key, initialValue) => {
-            // Read from localStorage on initial mount
-            const [storedValue, setStoredValue] = useState(() => {
-                try {
-                    const item = window.localStorage.getItem(key);
-                    return item ? JSON.parse(item) : initialValue;
-                } catch (error) {
-                    console.error('Error reading from localStorage:', error);
-                    return initialValue;
-                }
-            });
-
-            // Sync to localStorage whenever storedValue changes
-            useEffect(() => {
-                try {
-                    window.localStorage.setItem(key, JSON.stringify(storedValue));
-                } catch (error) {
-                    console.error('Error writing to localStorage:', error);
-                }
-            }, [key, storedValue]);
-
-            return [storedValue, setStoredValue];
-        };
-
-        // ============================================
         // Components
         // ============================================
+
+        // Loading Spinner
+        const LoadingSpinner = () => (
+            <div className="loading-spinner">
+                <div className="spinner"></div>
+                <p>Loading...</p>
+            </div>
+        );
 
         // Avatar Component
         const Avatar = ({ name, gender, imageUrl, size = 'normal' }) => {
@@ -133,7 +150,7 @@
                     className={`avatar ${sizeClass}`}
                     style={{ background: `linear-gradient(135deg, ${colors[0]}, ${colors[1]})` }}
                 >
-                    <span className="avatar-initials">{getInitials(name)}</span>
+                    <span className="avatar-initials">{getInitials(name || 'NA')}</span>
                 </div>
             );
         };
@@ -160,66 +177,9 @@
             );
         };
 
-        // Image Upload Component
-        const ImageUpload = ({ currentImage, onImageChange }) => {
-            const fileInputRef = useRef(null);
-
-            const handleFileChange = (e) => {
-                const file = e.target.files[0];
-                if (file) {
-                    const reader = new FileReader();
-                    reader.onloadend = () => {
-                        onImageChange(reader.result);
-                    };
-                    reader.readAsDataURL(file);
-                }
-            };
-
-            const handleRemoveImage = () => {
-                onImageChange(null);
-                if (fileInputRef.current) {
-                    fileInputRef.current.value = '';
-                }
-            };
-
-            return (
-                <div className="form-group">
-                    <label className="form-label">Profile Photo (Optional)</label>
-                    <div className="image-upload-container">
-                        {currentImage ? (
-                            <div className="image-preview">
-                                <img src={currentImage} alt="Preview" />
-                                <button
-                                    type="button"
-                                    className="btn btn-danger btn-small"
-                                    onClick={handleRemoveImage}
-                                >
-                                    ✕ Remove
-                                </button>
-                            </div>
-                        ) : (
-                            <div
-                                className="image-upload-placeholder"
-                                onClick={() => fileInputRef.current?.click()}
-                            >
-                                <span className="upload-icon">📷</span>
-                                <span>Click to upload photo</span>
-                            </div>
-                        )}
-                        <input
-                            ref={fileInputRef}
-                            type="file"
-                            accept="image/*"
-                            onChange={handleFileChange}
-                            style={{ display: 'none' }}
-                        />
-                    </div>
-                </div>
-            );
-        };
-
         // Tier Badge Component
         const TierBadge = ({ tier, size = 'normal' }) => {
+            if (!tier || !TIERS[tier]) return null;
             const sizeClass = size === 'small' ? 'tier-badge-small' : '';
             return (
                 <span className={`tier-badge ${TIERS[tier].color} ${sizeClass}`}>
@@ -249,15 +209,45 @@
             );
         };
 
+        // Rating Card (shows individual rating)
+        const RatingCard = ({ rating, onDelete, canDelete }) => {
+            return (
+                <div className="rating-card">
+                    <div className="rating-tiers">
+                        <div className="rating-tier-item">
+                            <span className="rating-tier-label">P</span>
+                            <TierBadge tier={rating.personalityTier} size="small" />
+                        </div>
+                        <div className="rating-tier-item">
+                            <span className="rating-tier-label">T</span>
+                            <TierBadge tier={rating.teachingTier} size="small" />
+                        </div>
+                    </div>
+                    {rating.comment && (
+                        <p className="rating-comment">"{rating.comment}"</p>
+                    )}
+                    {canDelete && (
+                        <button className="btn btn-danger btn-small" onClick={onDelete}>
+                            🗑️
+                        </button>
+                    )}
+                </div>
+            );
+        };
+
         // Teacher Card Component
-        const TeacherCard = ({ teacher, onEdit, onDelete }) => {
-            const overallScore = calculateOverallScore(teacher.personalityTier, teacher.teachingTier);
-            const overallTier = getHighestTier(parseFloat(overallScore));
+        const TeacherCard = ({ teacher, onRate, onDeleteRating }) => {
+            const ratings = teacher.ratings || {};
+            const ratingCount = Object.keys(ratings).length;
+            const avgScore = calculateAverageScore(ratings);
+            const overallTier = getHighestTier(parseFloat(avgScore));
+            const userRating = ratings[USER_ID];
+            const [expanded, setExpanded] = useState(false);
 
             return (
                 <div
                     className="teacher-card fade-in"
-                    style={{ '--card-accent': `var(--${TIERS[overallTier].color.replace('tier-', 'tier-')}-glow)` }}
+                    style={{ '--card-accent': `var(--${TIERS[overallTier].color}-glow)` }}
                 >
                     <div className="teacher-header">
                         <div className="teacher-profile">
@@ -272,135 +262,126 @@
                                 <span className="teacher-subject">{teacher.subject}</span>
                                 {teacher.gender && (
                                     <span className="teacher-gender">
-                                        {GENDERS[teacher.gender]?.icon} {GENDERS[teacher.gender]?.label}
+                                        {GENDERS[teacher.gender]?.icon}
                                     </span>
                                 )}
                             </div>
                         </div>
-                        <div className="teacher-score">{overallScore}</div>
-                    </div>
-
-                    <div className="ratings-row">
-                        <div className="rating-item">
-                            <div className="rating-label">Personality</div>
-                            <TierBadge tier={teacher.personalityTier} />
-                        </div>
-                        <div className="rating-item">
-                            <div className="rating-label">Teaching</div>
-                            <TierBadge tier={teacher.teachingTier} />
+                        <div className="teacher-score-section">
+                            <div className="teacher-score">{avgScore || '—'}</div>
+                            <div className="rating-count">{ratingCount} rating{ratingCount !== 1 ? 's' : ''}</div>
                         </div>
                     </div>
 
-                    {teacher.comment && (
-                        <div className="teacher-comment">
-                            "{teacher.comment}"
+                    {/* User's own rating if exists */}
+                    {userRating && (
+                        <div className="user-rating-section">
+                            <div className="user-rating-header">Your Rating:</div>
+                            <RatingCard
+                                rating={userRating}
+                                canDelete={true}
+                                onDelete={() => onDeleteRating(teacher.id)}
+                            />
+                        </div>
+                    )}
+
+                    {/* Show all ratings (expandable) */}
+                    {ratingCount > 0 && (
+                        <div className="all-ratings-section">
+                            <button
+                                className="btn btn-secondary btn-small"
+                                onClick={() => setExpanded(!expanded)}
+                            >
+                                {expanded ? '▲ Hide' : '▼ Show'} All Ratings ({ratingCount})
+                            </button>
+                            {expanded && (
+                                <div className="ratings-list">
+                                    {Object.entries(ratings).map(([oderId, rating]) => (
+                                        <RatingCard
+                                            key={oderId}
+                                            rating={rating}
+                                            canDelete={oderId === USER_ID}
+                                            onDelete={() => onDeleteRating(teacher.id)}
+                                        />
+                                    ))}
+                                </div>
+                            )}
                         </div>
                     )}
 
                     <div className="card-actions">
-                        <button className="btn btn-secondary" onClick={() => onEdit(teacher)}>
-                            ✏️ Edit
-                        </button>
-                        <button className="btn btn-danger" onClick={() => onDelete(teacher.id)}>
-                            🗑️ Delete
-                        </button>
+                        {!userRating ? (
+                            <button className="btn btn-primary" onClick={() => onRate(teacher)}>
+                                ⭐ Rate This Teacher
+                            </button>
+                        ) : (
+                            <button className="btn btn-secondary" onClick={() => onRate(teacher)}>
+                                ✏️ Update Your Rating
+                            </button>
+                        )}
                     </div>
                 </div>
             );
         };
 
-        // Add/Edit Teacher Form Component
-        const TeacherForm = ({ teacher, onSave, onCancel }) => {
-            const [name, setName] = useState(teacher?.name || '');
-            const [subject, setSubject] = useState(teacher?.subject || '');
-            const [gender, setGender] = useState(teacher?.gender || 'male');
-            const [imageUrl, setImageUrl] = useState(teacher?.imageUrl || null);
-            const [personalityTier, setPersonalityTier] = useState(teacher?.personalityTier || 'B');
-            const [teachingTier, setTeachingTier] = useState(teacher?.teachingTier || 'B');
-            const [comment, setComment] = useState(teacher?.comment || '');
+        // Add Teacher Form (simplified - no ratings in teacher creation)
+        const AddTeacherForm = ({ onSave, onCancel }) => {
+            const [name, setName] = useState('');
+            const [subject, setSubject] = useState('');
+            const [gender, setGender] = useState('male');
 
             const handleSubmit = (e) => {
                 e.preventDefault();
                 if (!name.trim() || !subject.trim()) return;
 
                 onSave({
-                    id: teacher?.id || generateId(),
                     name: name.trim(),
                     subject: subject.trim(),
                     gender,
-                    imageUrl,
-                    personalityTier,
-                    teachingTier,
-                    comment: comment.trim(),
-                    createdAt: teacher?.createdAt || new Date().toISOString()
+                    createdBy: USER_ID,
+                    createdAt: Date.now()
                 });
+
+                setName('');
+                setSubject('');
+                setGender('male');
             };
 
             return (
                 <div className="form-container fade-in">
-                    <h2 className="form-title">{teacher ? '✏️ Edit Teacher' : '➕ Add New Teacher'}</h2>
+                    <h2 className="form-title">➕ Add New Teacher</h2>
+                    <p className="form-subtitle">Create a teacher profile for everyone to rate</p>
 
                     <form onSubmit={handleSubmit}>
-                        <div className="form-row">
-                            <div className="form-group flex-1">
-                                <label className="form-label">Teacher Name *</label>
-                                <input
-                                    type="text"
-                                    className="form-input"
-                                    value={name}
-                                    onChange={(e) => setName(e.target.value)}
-                                    placeholder="Enter teacher name"
-                                    required
-                                />
-                            </div>
+                        <div className="form-group">
+                            <label className="form-label">Teacher Name *</label>
+                            <input
+                                type="text"
+                                className="form-input"
+                                value={name}
+                                onChange={(e) => setName(e.target.value)}
+                                placeholder="Enter teacher name"
+                                required
+                            />
+                        </div>
 
-                            <div className="form-group flex-1">
-                                <label className="form-label">Subject *</label>
-                                <input
-                                    type="text"
-                                    className="form-input"
-                                    value={subject}
-                                    onChange={(e) => setSubject(e.target.value)}
-                                    placeholder="Enter subject (e.g., Mathematics)"
-                                    required
-                                />
-                            </div>
+                        <div className="form-group">
+                            <label className="form-label">Subject *</label>
+                            <input
+                                type="text"
+                                className="form-input"
+                                value={subject}
+                                onChange={(e) => setSubject(e.target.value)}
+                                placeholder="Enter subject (e.g., Mathematics)"
+                                required
+                            />
                         </div>
 
                         <GenderSelector selected={gender} onSelect={setGender} />
 
-                        <ImageUpload currentImage={imageUrl} onImageChange={setImageUrl} />
-
-                        <TierSelector
-                            label="Personality Rating"
-                            selectedTier={personalityTier}
-                            onSelect={setPersonalityTier}
-                        />
-
-                        <TierSelector
-                            label="Teaching Rating"
-                            selectedTier={teachingTier}
-                            onSelect={setTeachingTier}
-                        />
-
-                        <div className="form-group">
-                            <label className="form-label">Comment (Optional)</label>
-                            <textarea
-                                className="form-input form-textarea"
-                                value={comment}
-                                onChange={(e) => setComment(e.target.value)}
-                                placeholder="Share your thoughts about this teacher..."
-                            />
-                        </div>
-
                         <div className="card-actions" style={{ justifyContent: 'center', marginTop: '1.5rem' }}>
-                            {onCancel && (
-                                <button type="button" className="btn btn-secondary btn-large" onClick={onCancel}>
-                                    Cancel
-                                </button>
-                            )}
                             <button type="submit" className="btn btn-primary btn-large">
-                                {teacher ? 'Save Changes' : 'Add Teacher'}
+                                Add Teacher
                             </button>
                         </div>
                     </form>
@@ -408,20 +389,79 @@
             );
         };
 
+        // Rating Modal
+        const RatingModal = ({ teacher, existingRating, onSave, onClose }) => {
+            const [personalityTier, setPersonalityTier] = useState(existingRating?.personalityTier || 'B');
+            const [teachingTier, setTeachingTier] = useState(existingRating?.teachingTier || 'B');
+            const [comment, setComment] = useState(existingRating?.comment || '');
+
+            const handleSubmit = (e) => {
+                e.preventDefault();
+                onSave({
+                    personalityTier,
+                    teachingTier,
+                    comment: comment.trim(),
+                    oderId: USER_ID,
+                    createdAt: Date.now()
+                });
+            };
+
+            return (
+                <div className="modal-overlay" onClick={onClose}>
+                    <div className="modal" onClick={(e) => e.stopPropagation()}>
+                        <div className="modal-header">
+                            <h2>⭐ Rate {teacher.name}</h2>
+                            <button className="modal-close" onClick={onClose}>×</button>
+                        </div>
+
+                        <form onSubmit={handleSubmit} className="rating-form">
+                            <TierSelector
+                                label="Personality Rating"
+                                selectedTier={personalityTier}
+                                onSelect={setPersonalityTier}
+                            />
+
+                            <TierSelector
+                                label="Teaching Rating"
+                                selectedTier={teachingTier}
+                                onSelect={setTeachingTier}
+                            />
+
+                            <div className="form-group">
+                                <label className="form-label">Comment (Optional)</label>
+                                <textarea
+                                    className="form-input form-textarea"
+                                    value={comment}
+                                    onChange={(e) => setComment(e.target.value)}
+                                    placeholder="Share your thoughts..."
+                                />
+                            </div>
+
+                            <div className="card-actions" style={{ justifyContent: 'center' }}>
+                                <button type="button" className="btn btn-secondary" onClick={onClose}>
+                                    Cancel
+                                </button>
+                                <button type="submit" className="btn btn-primary">
+                                    {existingRating ? 'Update Rating' : 'Submit Rating'}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            );
+        };
+
         // Leaderboard Component
         const Leaderboard = ({ teachers }) => {
             const sortedTeachers = [...teachers].sort((a, b) => {
-                const scoreA = parseFloat(calculateOverallScore(a.personalityTier, a.teachingTier));
-                const scoreB = parseFloat(calculateOverallScore(b.personalityTier, b.teachingTier));
+                const scoreA = parseFloat(calculateAverageScore(a.ratings)) || 0;
+                const scoreB = parseFloat(calculateAverageScore(b.ratings)) || 0;
                 return scoreB - scoreA;
             });
 
             if (teachers.length === 0) {
                 return (
                     <div className="empty-state">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                            <path d="M12 15l-2-5h4l-2 5z M12 2l3.09 6.26L22 9.27l-5 4.87L18.18 21 12 17.77 5.82 21 7 14.14l-5-4.87 6.91-1.01L12 2z" />
-                        </svg>
                         <h3>No Teachers Yet</h3>
                         <p>Add some teachers to see the leaderboard!</p>
                     </div>
@@ -433,13 +473,13 @@
                     <div className="leaderboard-header">
                         <div>Rank</div>
                         <div>Teacher</div>
-                        <div style={{ textAlign: 'center' }}>Personality</div>
-                        <div style={{ textAlign: 'center' }}>Teaching</div>
+                        <div style={{ textAlign: 'center' }}>Ratings</div>
                         <div style={{ textAlign: 'center' }}>Score</div>
                     </div>
 
                     {sortedTeachers.map((teacher, index) => {
-                        const score = calculateOverallScore(teacher.personalityTier, teacher.teachingTier);
+                        const score = calculateAverageScore(teacher.ratings);
+                        const ratingCount = Object.keys(teacher.ratings || {}).length;
                         const rankClass = index < 3 ? `rank-${index + 1}` : '';
 
                         return (
@@ -451,7 +491,6 @@
                                     <Avatar
                                         name={teacher.name}
                                         gender={teacher.gender}
-                                        imageUrl={teacher.imageUrl}
                                         size="small"
                                     />
                                     <div className="teacher-cell-info">
@@ -459,13 +498,8 @@
                                         <span className="subject">{teacher.subject}</span>
                                     </div>
                                 </div>
-                                <div style={{ textAlign: 'center' }}>
-                                    <TierBadge tier={teacher.personalityTier} />
-                                </div>
-                                <div style={{ textAlign: 'center' }}>
-                                    <TierBadge tier={teacher.teachingTier} />
-                                </div>
-                                <div className="score-cell">{score}</div>
+                                <div style={{ textAlign: 'center' }}>{ratingCount}</div>
+                                <div className="score-cell">{score || '—'}</div>
                             </div>
                         );
                     })}
@@ -480,29 +514,14 @@
                     <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z" />
                 </svg>
                 <h3>No Teachers Added</h3>
-                <p>Start by adding your first teacher to rate!</p>
+                <p>Be the first to add a teacher for everyone to rate!</p>
                 <button className="btn btn-primary btn-large" onClick={onAdd} style={{ marginTop: '1rem' }}>
-                    ➕ Add Your First Teacher
+                    ➕ Add First Teacher
                 </button>
             </div>
         );
 
-        // Edit Modal Component
-        const EditModal = ({ teacher, onSave, onClose }) => {
-            return (
-                <div className="modal-overlay" onClick={onClose}>
-                    <div className="modal" onClick={(e) => e.stopPropagation()}>
-                        <div className="modal-header">
-                            <h2>Edit Teacher</h2>
-                            <button className="modal-close" onClick={onClose}>×</button>
-                        </div>
-                        <TeacherForm teacher={teacher} onSave={onSave} onCancel={onClose} />
-                    </div>
-                </div>
-            );
-        };
-
-        // Confirm Modal Component (replaces window.confirm for better reliability)
+        // Confirm Modal
         const ConfirmModal = ({ message, onConfirm, onCancel }) => {
             return (
                 <div className="modal-overlay" onClick={onCancel}>
@@ -512,53 +531,77 @@
                             <p>{message}</p>
                         </div>
                         <div className="confirm-actions">
-                            <button className="btn btn-secondary" onClick={onCancel}>
-                                Cancel
-                            </button>
-                            <button className="btn btn-danger" onClick={onConfirm}>
-                                Delete
-                            </button>
+                            <button className="btn btn-secondary" onClick={onCancel}>Cancel</button>
+                            <button className="btn btn-danger" onClick={onConfirm}>Delete</button>
                         </div>
                     </div>
                 </div>
             );
         };
 
+        // ============================================
         // Main App Component
+        // ============================================
         const App = () => {
-            const [teachers, setTeachers] = useLocalStorage('teachers', []);
+            const [teachers, setTeachers] = useState([]);
+            const [loading, setLoading] = useState(true);
             const [activeTab, setActiveTab] = useState('teachers');
-            const [editingTeacher, setEditingTeacher] = useState(null);
-            const [deletingTeacherId, setDeletingTeacherId] = useState(null);
+            const [ratingTeacher, setRatingTeacher] = useState(null);
+            const [deletingRatingTeacherId, setDeletingRatingTeacherId] = useState(null);
 
-            const handleAddTeacher = (teacher) => {
-                setTeachers(prev => [...prev, teacher]);
+            // Load teachers from Firebase
+            useEffect(() => {
+                const teachersRef = database.ref('teachers');
+
+                teachersRef.on('value', (snapshot) => {
+                    const data = snapshot.val();
+                    if (data) {
+                        const teachersList = Object.entries(data).map(([id, teacher]) => ({
+                            id,
+                            ...teacher
+                        }));
+                        setTeachers(teachersList);
+                    } else {
+                        setTeachers([]);
+                    }
+                    setLoading(false);
+                });
+
+                return () => teachersRef.off();
+            }, []);
+
+            // Add new teacher
+            const handleAddTeacher = async (teacherData) => {
+                const newTeacherRef = database.ref('teachers').push();
+                await newTeacherRef.set(teacherData);
                 setActiveTab('teachers');
             };
 
-            const handleUpdateTeacher = (updatedTeacher) => {
-                setTeachers(prev =>
-                    prev.map(t => t.id === updatedTeacher.id ? updatedTeacher : t)
-                );
-                setEditingTeacher(null);
+            // Add/Update rating for a teacher
+            const handleSaveRating = async (ratingData) => {
+                const teacherId = ratingTeacher.id;
+                await database.ref(`teachers/${teacherId}/ratings/${USER_ID}`).set(ratingData);
+                setRatingTeacher(null);
             };
 
-            const confirmDelete = () => {
-                if (deletingTeacherId) {
-                    setTeachers(prev => prev.filter(t => t.id !== deletingTeacherId));
-                    setDeletingTeacherId(null);
+            // Delete user's own rating
+            const handleDeleteRating = async () => {
+                if (deletingRatingTeacherId) {
+                    await database.ref(`teachers/${deletingRatingTeacherId}/ratings/${USER_ID}`).remove();
+                    setDeletingRatingTeacherId(null);
                 }
             };
 
-            const cancelDelete = () => {
-                setDeletingTeacherId(null);
-            };
+            if (loading) {
+                return <LoadingSpinner />;
+            }
 
             return (
                 <div>
                     <header className="header">
                         <h1>🎓 Teacher Tier List</h1>
                         <p>Rate your teachers and see who ranks the highest!</p>
+                        <div className="user-badge">Your ID: {USER_ID.slice(0, 12)}...</div>
                     </header>
 
                     <nav className="nav-tabs">
@@ -592,8 +635,8 @@
                                         <TeacherCard
                                             key={teacher.id}
                                             teacher={teacher}
-                                            onEdit={setEditingTeacher}
-                                            onDelete={setDeletingTeacherId}
+                                            onRate={setRatingTeacher}
+                                            onDeleteRating={setDeletingRatingTeacherId}
                                         />
                                     ))}
                                 </div>
@@ -601,7 +644,7 @@
                         )}
 
                         {activeTab === 'add' && (
-                            <TeacherForm onSave={handleAddTeacher} />
+                            <AddTeacherForm onSave={handleAddTeacher} />
                         )}
 
                         {activeTab === 'leaderboard' && (
@@ -609,19 +652,22 @@
                         )}
                     </main>
 
-                    {editingTeacher && (
-                        <EditModal
-                            teacher={editingTeacher}
-                            onSave={handleUpdateTeacher}
-                            onClose={() => setEditingTeacher(null)}
+                    {/* Rating Modal */}
+                    {ratingTeacher && (
+                        <RatingModal
+                            teacher={ratingTeacher}
+                            existingRating={ratingTeacher.ratings?.[USER_ID]}
+                            onSave={handleSaveRating}
+                            onClose={() => setRatingTeacher(null)}
                         />
                     )}
 
-                    {deletingTeacherId && (
+                    {/* Delete Rating Confirmation */}
+                    {deletingRatingTeacherId && (
                         <ConfirmModal
-                            message="Are you sure you want to delete this teacher?"
-                            onConfirm={confirmDelete}
-                            onCancel={cancelDelete}
+                            message="Delete your rating for this teacher?"
+                            onConfirm={handleDeleteRating}
+                            onCancel={() => setDeletingRatingTeacherId(null)}
                         />
                     )}
                 </div>

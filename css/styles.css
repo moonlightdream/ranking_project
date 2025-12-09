@@ -932,3 +932,180 @@ h3 {
 .confirm-actions .btn {
   min-width: 100px;
 }
+
+/* ============================================
+   Loading Spinner
+   ============================================ */
+
+.loading-spinner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 50vh;
+  color: var(--text-secondary);
+}
+
+.spinner {
+  width: 50px;
+  height: 50px;
+  border: 4px solid var(--border-glass);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+  margin-bottom: var(--spacing-md);
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ============================================
+   User Badge
+   ============================================ */
+
+.user-badge {
+  display: inline-block;
+  background: var(--bg-glass);
+  border: 1px solid var(--border-glass);
+  padding: var(--spacing-xs) var(--spacing-sm);
+  border-radius: var(--radius-md);
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  margin-top: var(--spacing-sm);
+}
+
+/* ============================================
+   Rating Cards
+   ============================================ */
+
+.rating-card {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-md);
+  background: var(--bg-glass);
+  padding: var(--spacing-sm) var(--spacing-md);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-glass);
+  margin-bottom: var(--spacing-sm);
+}
+
+.rating-tiers {
+  display: flex;
+  gap: var(--spacing-sm);
+}
+
+.rating-tier-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.rating-tier-label {
+  font-size: 0.65rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+
+.rating-comment {
+  flex: 1;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  font-style: italic;
+  margin: 0;
+}
+
+/* ============================================
+   User Rating Section
+   ============================================ */
+
+.user-rating-section {
+  margin-top: var(--spacing-md);
+  padding: var(--spacing-md);
+  background: rgba(108, 92, 231, 0.1);
+  border: 1px solid rgba(108, 92, 231, 0.3);
+  border-radius: var(--radius-md);
+}
+
+.user-rating-header {
+  font-size: 0.8rem;
+  color: var(--accent);
+  font-weight: 600;
+  margin-bottom: var(--spacing-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+/* ============================================
+   All Ratings Section
+   ============================================ */
+
+.all-ratings-section {
+  margin-top: var(--spacing-md);
+}
+
+.ratings-list {
+  margin-top: var(--spacing-md);
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+/* ============================================
+   Teacher Score Section
+   ============================================ */
+
+.teacher-score-section {
+  text-align: right;
+}
+
+.rating-count {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+/* ============================================
+   Form Subtitle
+   ============================================ */
+
+.form-subtitle {
+  text-align: center;
+  color: var(--text-muted);
+  margin-bottom: var(--spacing-xl);
+  font-size: 0.9rem;
+}
+
+/* ============================================
+   Rating Form in Modal
+   ============================================ */
+
+.rating-form {
+  padding: var(--spacing-md);
+}
+
+/* ============================================
+   Leaderboard Updates
+   ============================================ */
+
+.leaderboard-header,
+.leaderboard-row {
+  grid-template-columns: 60px 1fr 80px 80px;
+}
+
+@media (max-width: 768px) {
+
+  .leaderboard-header,
+  .leaderboard-row {
+    grid-template-columns: 50px 1fr 60px 60px;
+  }
+
+  .rating-card {
+    flex-wrap: wrap;
+  }
+
+  .rating-comment {
+    width: 100%;
+  }
+}
