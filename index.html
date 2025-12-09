@@ -53,13 +53,13 @@
         // ============================================
         const { useState, useEffect, useCallback, useRef } = React;
 
-        // Tier configuration
+        // Tier configuration (scores out of 10)
         const TIERS = {
-            S: { name: 'Ostora', score: 5, color: 'tier-s' },
-            A: { name: 'Floso 7lal', score: 4, color: 'tier-a' },
-            B: { name: 'Mzyan', score: 3, color: 'tier-b' },
-            C: { name: '5ari', score: 2, color: 'tier-c' },
-            D: { name: 'Ghir kyt5ls', score: 1, color: 'tier-d' }
+            S: { name: 'Ostora', score: 10, color: 'tier-s' },
+            A: { name: 'Floso 7lal', score: 8, color: 'tier-a' },
+            B: { name: 'Mzyan', score: 6, color: 'tier-b' },
+            C: { name: '5ari', score: 4, color: 'tier-c' },
+            D: { name: 'Ghir kyt5ls', score: 2, color: 'tier-d' }
         };
 
         // Gender options
@@ -89,7 +89,7 @@
         const generateId = () => Math.random().toString(36).substr(2, 9);
 
         const calculateAverageScore = (ratings) => {
-            if (!ratings || Object.keys(ratings).length === 0) return 0;
+            if (!ratings || Object.keys(ratings).length === 0) return null;
             const ratingsList = Object.values(ratings);
             const totalScore = ratingsList.reduce((sum, r) => {
                 const pScore = TIERS[r.personalityTier]?.score || 0;
@@ -99,11 +99,32 @@
             return (totalScore / ratingsList.length).toFixed(1);
         };
 
+        // Format score as X/10
+        const formatScore = (score) => {
+            if (score === null || score === 0) return '—';
+            return `${score}/10`;
+        };
+
+        // Check for similar teacher names (fuzzy match)
+        const normalizeText = (text) => {
+            return text.toLowerCase().trim().replace(/\s+/g, ' ');
+        };
+
+        const isSimilarName = (name1, name2) => {
+            const n1 = normalizeText(name1);
+            const n2 = normalizeText(name2);
+            // Exact match
+            if (n1 === n2) return true;
+            // One contains the other
+            if (n1.includes(n2) || n2.includes(n1)) return true;
+            return false;
+        };
+
         const getHighestTier = (score) => {
-            if (score >= 4.5) return 'S';
-            if (score >= 3.5) return 'A';
-            if (score >= 2.5) return 'B';
-            if (score >= 1.5) return 'C';
+            if (score >= 9) return 'S';
+            if (score >= 7) return 'A';
+            if (score >= 5) return 'B';
+            if (score >= 3) return 'C';
             return 'D';
         };
 
@@ -172,6 +193,57 @@
                                 <span className="gender-label">{label}</span>
                             </div>
                         ))}
+                    </div>
+                </div>
+            );
+        };
+
+        // Image Upload Component
+        const ImageUpload = ({ currentImage, onImageChange }) => {
+            const fileInputRef = useRef(null);
+
+            const handleImageClick = () => {
+                fileInputRef.current?.click();
+            };
+
+            const handleFileChange = (e) => {
+                const file = e.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onloadend = () => {
+                        onImageChange(reader.result);
+                    };
+                    reader.readAsDataURL(file);
+                }
+            };
+
+            const handleRemove = (e) => {
+                e.stopPropagation();
+                onImageChange(null);
+            };
+
+            return (
+                <div className="form-group">
+                    <label className="form-label">Profile Photo (Optional)</label>
+                    <div className="image-upload-container" onClick={handleImageClick}>
+                        <input
+                            ref={fileInputRef}
+                            type="file"
+                            accept="image/*"
+                            onChange={handleFileChange}
+                            style={{ display: 'none' }}
+                        />
+                        {currentImage ? (
+                            <div className="image-preview">
+                                <img src={currentImage} alt="Preview" />
+                                <button className="remove-image-btn" onClick={handleRemove}>×</button>
+                            </div>
+                        ) : (
+                            <div className="image-placeholder">
+                                <span>📷</span>
+                                <span>Click to upload</span>
+                            </div>
+                        )}
                     </div>
                 </div>
             );
@@ -268,7 +340,7 @@
                             </div>
                         </div>
                         <div className="teacher-score-section">
-                            <div className="teacher-score">{avgScore || '—'}</div>
+                            <div className="teacher-score">{formatScore(avgScore)}</div>
                             <div className="rating-count">{ratingCount} rating{ratingCount !== 1 ? 's' : ''}</div>
                         </div>
                     </div>
@@ -324,20 +396,34 @@
             );
         };
 
-        // Add Teacher Form (simplified - no ratings in teacher creation)
-        const AddTeacherForm = ({ onSave, onCancel }) => {
+        // Add Teacher Form with image upload and duplicate check
+        const AddTeacherForm = ({ onSave, existingTeachers }) => {
             const [name, setName] = useState('');
             const [subject, setSubject] = useState('');
             const [gender, setGender] = useState('male');
+            const [imageUrl, setImageUrl] = useState(null);
+            const [error, setError] = useState('');
 
             const handleSubmit = (e) => {
                 e.preventDefault();
                 if (!name.trim() || !subject.trim()) return;
 
+                // Check for duplicate teacher name
+                const isDuplicate = existingTeachers.some(teacher =>
+                    isSimilarName(teacher.name, name.trim())
+                );
+
+                if (isDuplicate) {
+                    setError('⚠️ had ostad kayn, jib chi 7ad jdid!');
+                    return;
+                }
+
+                setError('');
                 onSave({
                     name: name.trim(),
                     subject: subject.trim(),
                     gender,
+                    imageUrl,
                     createdBy: USER_ID,
                     createdAt: Date.now()
                 });
@@ -345,12 +431,19 @@
                 setName('');
                 setSubject('');
                 setGender('male');
+                setImageUrl(null);
             };
 
             return (
                 <div className="form-container fade-in">
                     <h2 className="form-title">➕ Add New Teacher</h2>
                     <p className="form-subtitle">Create a teacher profile for everyone to rate</p>
+
+                    {error && (
+                        <div className="error-message">
+                            {error}
+                        </div>
+                    )}
 
                     <form onSubmit={handleSubmit}>
                         <div className="form-group">
@@ -359,7 +452,7 @@
                                 type="text"
                                 className="form-input"
                                 value={name}
-                                onChange={(e) => setName(e.target.value)}
+                                onChange={(e) => { setName(e.target.value); setError(''); }}
                                 placeholder="Enter teacher name"
                                 required
                             />
@@ -378,6 +471,8 @@
                         </div>
 
                         <GenderSelector selected={gender} onSelect={setGender} />
+
+                        <ImageUpload currentImage={imageUrl} onImageChange={setImageUrl} />
 
                         <div className="card-actions" style={{ justifyContent: 'center', marginTop: '1.5rem' }}>
                             <button type="submit" className="btn btn-primary btn-large">
@@ -499,7 +594,7 @@
                                     </div>
                                 </div>
                                 <div style={{ textAlign: 'center' }}>{ratingCount}</div>
-                                <div className="score-cell">{score || '—'}</div>
+                                <div className="score-cell">{formatScore(score)}</div>
                             </div>
                         );
                     })}
@@ -644,7 +739,7 @@
                         )}
 
                         {activeTab === 'add' && (
-                            <AddTeacherForm onSave={handleAddTeacher} />
+                            <AddTeacherForm onSave={handleAddTeacher} existingTeachers={teachers} />
                         )}
 
                         {activeTab === 'leaderboard' && (
