@@ -1215,7 +1215,9 @@ h3 {
 
 /* Larger Avatar for Teacher Profile */
 .teacher-profile .avatar {
-  width: 80px;
-  height: 80px;
-  font-size: 2rem;
+  width: 110px;
+  height: 110px;
+  font-size: 3rem;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+  border: 4px solid rgba(255, 255, 255, 0.1);
 }
