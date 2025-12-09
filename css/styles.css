@@ -1141,3 +1141,81 @@ h3 {
     transform: translateX(5px);
   }
 }
+
+/* ============================================
+   Image Upload
+   ============================================ */
+
+.image-upload-container {
+  background: var(--bg-glass);
+  border: 2px dashed var(--border-glass);
+  border-radius: var(--radius-md);
+  padding: var(--spacing-md);
+  text-align: center;
+  cursor: pointer;
+  transition: var(--transition-normal);
+  min-height: 150px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
+}
+
+.image-upload-container:hover {
+  border-color: var(--accent);
+  background: rgba(108, 92, 231, 0.1);
+}
+
+.image-placeholder {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-sm);
+  color: var(--text-muted);
+}
+
+.image-placeholder span:first-child {
+  font-size: 2rem;
+}
+
+.image-preview {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.image-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.remove-image-btn {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  background: rgba(0, 0, 0, 0.6);
+  color: white;
+  border: none;
+  border-radius: 50%;
+  width: 30px;
+  height: 30px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.2rem;
+}
+
+.remove-image-btn:hover {
+  background: rgba(231, 76, 60, 0.9);
+}
+
+/* Larger Avatar for Teacher Profile */
+.teacher-profile .avatar {
+  width: 80px;
+  height: 80px;
+  font-size: 2rem;
+}

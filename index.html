@@ -308,13 +308,14 @@
         };
 
         // Teacher Card Component
-        const TeacherCard = ({ teacher, onRate, onDeleteRating }) => {
+        const TeacherCard = ({ teacher, onRate, onDeleteRating, onDeleteTeacher }) => {
             const ratings = teacher.ratings || {};
             const ratingCount = Object.keys(ratings).length;
             const avgScore = calculateAverageScore(ratings);
             const overallTier = getHighestTier(parseFloat(avgScore));
             const userRating = ratings[USER_ID];
             const [expanded, setExpanded] = useState(false);
+            const isCreator = teacher.createdBy === USER_ID;
 
             return (
                 <div
@@ -389,6 +390,11 @@
                         ) : (
                             <button className="btn btn-secondary" onClick={() => onRate(teacher)}>
                                 ✏️ Update Your Rating
+                            </button>
+                        )}
+                        {isCreator && (
+                            <button className="btn btn-danger" onClick={() => onDeleteTeacher(teacher.id)}>
+                                🗑️ Delete Teacher
                             </button>
                         )}
                     </div>
@@ -643,6 +649,7 @@
             const [activeTab, setActiveTab] = useState('teachers');
             const [ratingTeacher, setRatingTeacher] = useState(null);
             const [deletingRatingTeacherId, setDeletingRatingTeacherId] = useState(null);
+            const [deletingTeacherId, setDeletingTeacherId] = useState(null);
 
             // Load teachers from Firebase
             useEffect(() => {
@@ -684,6 +691,14 @@
                 if (deletingRatingTeacherId) {
                     await database.ref(`teachers/${deletingRatingTeacherId}/ratings/${USER_ID}`).remove();
                     setDeletingRatingTeacherId(null);
+                }
+            };
+
+            // Delete teacher (only creator can do this)
+            const handleDeleteTeacher = async () => {
+                if (deletingTeacherId) {
+                    await database.ref(`teachers/${deletingTeacherId}`).remove();
+                    setDeletingTeacherId(null);
                 }
             };
 
@@ -732,6 +747,7 @@
                                             teacher={teacher}
                                             onRate={setRatingTeacher}
                                             onDeleteRating={setDeletingRatingTeacherId}
+                                            onDeleteTeacher={setDeletingTeacherId}
                                         />
                                     ))}
                                 </div>
@@ -763,6 +779,15 @@
                             message="Delete your rating for this teacher?"
                             onConfirm={handleDeleteRating}
                             onCancel={() => setDeletingRatingTeacherId(null)}
+                        />
+                    )}
+
+                    {/* Delete Teacher Confirmation */}
+                    {deletingTeacherId && (
+                        <ConfirmModal
+                            message="Delete this teacher? All ratings will be lost!"
+                            onConfirm={handleDeleteTeacher}
+                            onCancel={() => setDeletingTeacherId(null)}
                         />
                     )}
                 </div>
